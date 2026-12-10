@@ -2,8 +2,8 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Find Your Seat</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Great+Vibes&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<meta name="robots" content="noindex,nofollow">
+<link href="assets/fonts.css" rel="stylesheet">
 <style>
 /* VOICE: modern and elegant — a calm, app-like seat finder for a wedding night
    IDEA: the ballroom is the whole screen; light glass controls float over it like a premium venue app
@@ -168,7 +168,12 @@ textarea{width:100%;min-height:200px;font:13px/1.5 ui-monospace,monospace;paddin
 .gl button.me .av{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--gold)}
 .empty{color:var(--mute);font-weight:600;padding:20px 4px}
 .sheetlink{all:unset;cursor:pointer;display:inline-flex;margin:10px 8px 2px;font-weight:700;font-size:13.5px;color:var(--gold)}
+/* --- fit pass: landscape phones, small phones, touch targets --- */
+@media(max-height:520px){#hero{height:100vh;height:100svh;min-height:0}#hero .cap{bottom:104px}.cta{bottom:18px}}
+@media(max-width:899px){.seg button{height:40px}}
+@media(max-width:400px){.filter input{font-size:14px}.tog button{padding:0 10px}.wh{font-size:13.5px;padding:8px 14px}}
 </style></head><body>
+<audio id="bgm" src="assets/music.mp3" loop preload="auto" playsinline></audio>
 <div id="hero">
 <div class="mini"><span class="glass">Shehan &amp; Stephenie</span></div>
 <div class="demo glass" id="demo"></div>
@@ -214,9 +219,10 @@ textarea{width:100%;min-height:200px;font:13px/1.5 ui-monospace,monospace;paddin
   <p class="note">Guest names are sample names until the real list is added.</p>
 </main>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/BufferGeometryUtils.js"></script>
+<script src="assets/three.min.js"></script>
+<script src="assets/OrbitControls.js"></script>
+<script src="assets/BufferGeometryUtils.js"></script>
+<script src="assets/guests.js"></script>
 <script>
 {
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -259,7 +265,7 @@ function parse(txt){const list=[],bad=[];
     const name=parts.slice(0,-1).join(' ').trim();if(/^name$/i.test(name))return;
     if(!T[tb]||!name){bad.push(i+1);return}list.push([name,tb])});
   return{list,bad}}
-let guests=sample();
+let guests=(window.SEAT_LIST&&window.SEAT_LIST.length)?window.SEAT_LIST.slice():sample();
 try{const s=localStorage.getItem('seatList');if(s){const g=parse(s);if(g.list.length)guests=g.list}}catch(e){}
 const byTable=id=>guests.filter(g=>g[1]===id).map(g=>g[0]);
 
@@ -276,7 +282,7 @@ function closeSheet(){sheet.classList.remove('open');sheetMode=''}
 document.getElementById('shClose').onclick=e=>{e.stopPropagation();closeSheet()};
 document.getElementById('sh').onclick=()=>sheet.classList.toggle('peek');
 function showCard(id,me){const t=T[id],list=byTable(id),others=list.length-(me?1:0);if(me&&me!==meName){meName=me;renderNames()}
-  const head=`<p class="kick">${me?'Your table':'Table'}</p><h2>${esc(t.label)}</h2><p>${me?`With ${others} other guest${others===1?'':'s'}`:`${list.length} of ${t.seats.length} seats`} ${WIDE()?'':' · tap to see everyone'}</p>`;
+  const head=`<p class="kick">${me?'Your table':'Table'}</p><h2>${esc(t.label)}</h2><p>${me?`With ${others} other guest${others===1?'':'s'}`:`${list.length} of ${t.seats.length} seats`} ${WIDE()||innerWidth<400?'':' · tap to see everyone'}</p>`;
   const html=list.length?`<div class="list">${list.map(n=>`<div class="row ${n===me?'me':''}">${av(n)}<span class="nm">${esc(n)}</span>${n===me?'<span class="tag">You</span>':''}</div>`).join('')}</div>`:'<p class="note">No guests at this table yet.</p>';
   openSheet(head,html+`<button class="sheetlink" data-see="${id}">See this table in the guest list</button>`,'table',true)}
 function showTables(){const html=`<div class="tiles">${ORDER.map(id=>{const l=byTable(id);
@@ -344,6 +350,8 @@ setTimeout(()=>document.getElementById('tip').classList.add('hide'),6000);
 const stage=document.getElementById('app');
 if(!window.THREE||!THREE.OrbitControls){const t=document.getElementById('tip');t.textContent='The 3D view could not load. Check your connection and refresh.';t.classList.remove('hide')}
 else Promise.race([Promise.all([document.fonts.load('80px "Great Vibes"'),document.fonts.load('700 60px Manrope')]).catch(()=>0),new Promise(r=>setTimeout(r,2500))]).then(()=>{
+if(!(function(){try{const c=document.createElement('canvas');return !!(window.WebGLRenderingContext&&(c.getContext('webgl')||c.getContext('experimental-webgl')))}catch(e){return false}})()){
+  const t=document.getElementById('tip');t.textContent='The 3D view needs a newer browser. Search the guest list below to find your table.';t.classList.remove('hide');return}
 /* ---------- 3D scene ---------- */
 const canvas=document.getElementById('c');
 const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
@@ -703,5 +711,21 @@ sugg.addEventListener('keydown',e=>{const li=e.target.closest('li');if(!li)retur
 q.addEventListener('focus',()=>{if(sheet.classList.contains('open')&&!WIDE())sheet.classList.add('peek')});
 document.addEventListener('pointerdown',e=>{if(!e.target.closest('.searchwrap'))sugg.innerHTML=''});
 }
+</script>
+<script>
+/* Background music: try autoplay first, otherwise start on the first tap anywhere. */
+(function(){
+  var a=document.getElementById('bgm'); if(!a) return;
+  var target=0.3, started=false, timer=0;
+  a.volume=0;
+  function fadeIn(){ clearInterval(timer); var v=0; timer=setInterval(function(){ v=Math.min(target,v+0.02); a.volume=v; if(v>=target) clearInterval(timer); },110); }
+  function start(){ if(started) return; var p=a.play(); if(p&&p.then){ p.then(function(){ started=true; fadeIn(); }).catch(function(){}); } else { started=true; fadeIn(); } }
+  start();
+  ['pointerdown','touchstart','mousedown','keydown'].forEach(function(ev){ addEventListener(ev,start,{passive:true}); });
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden){ if(started) a.pause(); }
+    else if(started){ a.play().catch(function(){}); }
+  });
+})();
 </script>
 </body></html>
